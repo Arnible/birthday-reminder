@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow anyone to read/write temporary data
+    // This rule structure ensures users can only access their own data
+
+    // Users collection rules
+    match /users/{userId} {
+      // Only authenticated users can access this
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // User profile subcollection
+      match /{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Birthdays subcollection
+      match /birthdays/{birthdayId} {
+        // Only the user can read/write their own birthdays
+        allow read, create, update, delete: if request.auth != null 
+          && request.auth.uid == userId
+          && request.resource.data.userId == userId;
+
+        // When creating, ensure userId is set correctly
+        allow create: if request.auth != null 
+          && request.auth.uid == userId
+          && request.resource.data.userId == userId
+          && request.resource.data.keys().hasAll(['name', 'dateOfBirth', 'relationship']);
+
+        // When updating, preserve userId
+        allow update: if request.auth != null 
+          && request.auth.uid == userId
+          && resource.data.userId == userId;
+      }
+
+      // Settings subcollection
+      match /settings/{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Deny access to all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
